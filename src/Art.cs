@@ -158,33 +158,36 @@ namespace QuestHud
         }
     }
 
-    // A pair of tapered nib strokes. Reveal each from its top edge to its tail.
-    internal sealed class InkCross : FrameworkElement
+    // Two tapered ink strokes meet at the bottom of the check.
+    internal sealed class InkCheck : FrameworkElement
     {
         static readonly Geometry down = Geometry.Parse(
-            "M-6.7,-9.6 Q-5.5,-10 -3.6,-8.2 C-1.5,-4.9 1.2,.9 7.9,9.4 " +
-            "Q6,8.9 4.2,7.2 Q.3,2.9 -5.9,-6.5 L-7,-9 Z");
-        static readonly Geometry back = Geometry.Parse(
-            "M10.2,-10.2 Q10.9,-9.7 9,-7.1 C4.7,-2.1 -.9,3.2 -6.8,8 " +
-            "L-10.4,10 Q-9.4,7.9 -7.4,5.8 C-1.7,.2 4.7,-6.7 10.2,-10.2 Z");
+            "M-10.6,-1.1 Q-9.4,-2.2 -7.9,-1.1 Q-4.6,1.1 -2.7,4.2 " +
+            "L-2,7.7 Q-3.2,9.6 -4.5,7.9 Q-7.4,2.5 -10.6,-1.1 Z");
+        static readonly Geometry up = Geometry.Parse(
+            "M-4.6,5.5 C-1.1,-.5 4.8,-7.3 10.5,-10.1 Q11.2,-10.2 10.4,-9.1 " +
+            "C5.9,-4.6 1.3,1.6 -1.9,7.8 Q-3.3,9.7 -4.5,7.9 Z");
         internal static readonly DependencyProperty StrokesProperty=DependencyProperty.Register(
-            "Strokes",typeof(double),typeof(InkCross),new FrameworkPropertyMetadata(2d,FrameworkPropertyMetadataOptions.AffectsRender));
+            "Strokes",typeof(double),typeof(InkCheck),new FrameworkPropertyMetadata(2d,FrameworkPropertyMetadataOptions.AffectsRender));
         public double Strokes { get{return (double)GetValue(StrokesProperty);} set{SetValue(StrokesProperty,value);} }
         readonly Brush ink;
-        public InkCross(double size,string color) {
+        public InkCheck(double size,string color) {
             Width=Height=size; ink=Art.B(color);
             HorizontalAlignment=HorizontalAlignment.Center; VerticalAlignment=VerticalAlignment.Center;
         }
         void Stroke(DrawingContext d,Geometry shape,double fraction) {
             if(fraction<=0)return;
-            if(fraction<1)d.PushClip(new RectangleGeometry(new Rect(-12,-11,24,22*fraction)));
+            if(fraction<1) {
+                var bounds=shape.Bounds;
+                d.PushClip(new RectangleGeometry(new Rect(bounds.Left,-12,bounds.Width*fraction,24)));
+            }
             d.DrawGeometry(ink,null,shape);
             if(fraction<1)d.Pop();
         }
         protected override void OnRender(DrawingContext d) {
             d.PushTransform(new MatrixTransform(ActualWidth/24,0,0,ActualHeight/24,ActualWidth/2,ActualHeight/2));
             Stroke(d,down,Strokes);
-            Stroke(d,back,Strokes-1);
+            Stroke(d,up,Strokes-1);
             d.Pop();
         }
     }

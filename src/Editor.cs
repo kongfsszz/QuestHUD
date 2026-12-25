@@ -110,7 +110,7 @@ namespace QuestHud
             };
             Add(p,Rule());
             Add(p,Place(T("Codex 联动",17,red,true),0,18));
-            var help=Add(p,Place(T("启用自动记录后，Codex 会拆分多步任务。每完成一步，日志会画上红叉。",14,dim),0,9,0,8));
+            var help=Add(p,Place(T("启用自动记录后，Codex 会拆分多步任务。每完成一步，日志会画上绿色对勾。",14,dim),0,9,0,8));
             help.TextWrapping=TextWrapping.Wrap;help.LineHeight=23;
             Add(p,Place(T("「这次不用」　只跳过当前任务",14,light),0,3));
             Add(p,Place(T("「本窗口暂停」只暂停这段对话",14,light),0,5));

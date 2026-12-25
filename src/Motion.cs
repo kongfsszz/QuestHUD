@@ -19,8 +19,9 @@ namespace QuestHud
             var s=new ScaleTransform(1,1);
             e.RenderTransform=s; s.BeginAnimation(ScaleTransform.ScaleXProperty,Ease(0,1,540));
         }
-        static FrameworkElement Cross(double size,bool write=false,string color=Art.Red) {
-            var mark=new InkCross(size,color);
+        const string CheckOnDark="#94E9A5";
+        static FrameworkElement CheckMark(double size,bool write=false,string color="#146A38") {
+            var mark=new InkCheck(size,color);
             if(!write || !Motion)return mark;
             var strokes=new DoubleAnimationUsingKeyFrames{FillBehavior=FillBehavior.Stop};
             strokes.KeyFrames.Add(new LinearDoubleKeyFrame(0,KeyTime.FromTimeSpan(TimeSpan.Zero)));
@@ -28,7 +29,7 @@ namespace QuestHud
             // A short pen lift separates the two strokes.
             strokes.KeyFrames.Add(new LinearDoubleKeyFrame(1,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(245))));
             strokes.KeyFrames.Add(new LinearDoubleKeyFrame(2,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(450))));
-            mark.BeginAnimation(InkCross.StrokesProperty,strokes);
+            mark.BeginAnimation(InkCheck.StrokesProperty,strokes);
             return mark;
         }
         void Temporary(FrameworkElement el,double x,double y,int ms) {
@@ -41,16 +42,16 @@ namespace QuestHud
             hide.Completed+=(s,e)=>fx.Children.Remove(el);
             el.BeginAnimation(UIElement.OpacityProperty,hide);
         }
-        void Toast(string text,bool crossed=false,int hold=1280) {
+        void Toast(string text,bool completed=false,int hold=1280) {
             var txt=T(text,compact?13:14,Art.Paper,true);
-            txt.MaxWidth=compact?(crossed?150:174):262;
+            txt.MaxWidth=compact?(completed?150:174):262;
             if(compact){
                 txt.TextWrapping=TextWrapping.Wrap;txt.LineHeight=19;txt.MaxHeight=38;
                 txt.LineStackingStrategy=LineStackingStrategy.BlockLineHeight;
             }
             var b=new Border{Background=B("#4E2C19"),BorderBrush=B("#CDB78448"),BorderThickness=new Thickness(1),
                 Padding=compact?new Thickness(6,1,6,1):new Thickness(14,4,14,4),
-                Child=crossed?Line(Cross(18,true,Art.Paper),Place(txt,7)):(FrameworkElement)txt};
+                Child=completed?Line(CheckMark(18,true,CheckOnDark),Place(txt,7)):(FrameworkElement)txt};
             // In compact mode, cover only the two text lines. Leave the pin,
             // expand and hide controls available while the notice is shown.
             if(compact){b.Width=196;b.Height=47;}
@@ -78,7 +79,7 @@ namespace QuestHud
             } else {
                 var label=T(board.Quests.Count==1 && edge==Edge.None?"目标达成":q.Title,15,Art.Paper,true);
                 label.MaxWidth=195;
-                Add(g,Line(Cross(20,true,Art.Paper),Place(label,9,0,16),
+                Add(g,Line(CheckMark(20,true,CheckOnDark),Place(label,9,0,16),
                     T(q.Steps.Count(s=>s.Done)+" / "+q.Steps.Count,14,"#E8CC99")));
             }
             return g;

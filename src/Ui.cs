@@ -146,7 +146,7 @@ namespace QuestHud
         Button StepButton(Quest q,Step step,Step next,bool detail) {
             bool active=next==step;
             var row=Row(39,-1,active&&detail?70:11);
-            if(step.Done)Add(row,Cross(26,Advanced(q,step)));
+            if(step.Done)Add(row,CheckMark(26,Advanced(q,step)));
             else Add(row,new Marker(active));
             var ink=Add(row,new Grid{HorizontalAlignment=HorizontalAlignment.Left},1);
             var text=Add(ink,Place(T(step.Title,16,step.Done?"#68513A":active?red:light,active),2,6,3,6));
@@ -204,7 +204,7 @@ namespace QuestHud
             var next=q.Steps.FirstOrDefault(s=>!s.Done);
             bool all=next==null;
             var top=Add(main,Place(Row(27,-1,30),19,all&&!open?7:11,21,0));
-            if(all)Add(top,Btn(Cross(22,Advanced(q)),"关闭已完成任务 · "+q.Title,()=>DismissQuest(q),33));
+            if(all)Add(top,Btn(CheckMark(22,Advanced(q)),"关闭已完成任务 · "+q.Title,()=>DismissQuest(q),33));
             else Add(top,Art.Icon("shield",21,red));
             var title=Row(-1,52,22);
             var label=Add(title,Place(T(q.Title,18,all?moss:Art.Dark,true),4,3,2,3));

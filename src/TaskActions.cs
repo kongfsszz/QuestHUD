@@ -38,7 +38,7 @@ namespace QuestHud
             Add(page,T("已关闭任务",18,red,true));
             var rows=new StackPanel();
             if(closed.Quests.Count==0) {
-                var text=Add(rows,Place(T("任务完成后，点标题左边的红叉就能把它收进这里。",14,dim),0,14,0,14));
+                var text=Add(rows,Place(T("任务完成后，点标题左边的绿色对勾就能把它收进这里。",14,dim),0,14,0,14));
                 text.TextWrapping=TextWrapping.Wrap;text.LineHeight=23;
             }
             foreach(var q in closed.Quests.AsEnumerable().Reverse()) {
