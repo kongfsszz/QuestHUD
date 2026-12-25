@@ -75,6 +75,10 @@ class BridgeTest(unittest.TestCase):
             call(16, "quest_put", **QUEST, thread_id=None),
             call(17, "quest_add", title="缺了步骤", thread_id=A),
             call(18, "quest_append", quest_id="notes", title="检查", thread_id=A),
+            call(19, "quest_list", thread_id="not-a-uuid", compact=True),
+            call(20, "quest_list", quest_id="../notes", compact=True),
+            call(21, "quest_list", compact="true"),
+            call(22, "quest_set", quest_id="q", step_id="a", done=True, compact=1),
         ]
         for message in malformed:
             with self.subTest(message=message):
@@ -129,6 +133,83 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(content(replies[9])["thread_id"], B)
         self.assertEqual([q.get("thread_id") for q in content(replies[10])["quests"]],
                          [A, B, None, None, None, B, B])
+
+    def test_compact_queries(self):
+        replies = self.roundtrip([
+            call(0, "quest_put", **QUEST, thread_id=A, compact=True),
+            call(1, "quest_put", **dict(QUEST, id="another"), thread_id=B),
+            call(2, "quest_put", **dict(QUEST, id="unlinked")),
+            with_meta(3, "quest_list", {"threadId": B}, thread_id=A.upper(), compact=True),
+            with_meta(4, "quest_list", {"thread_id": B}, compact=True),
+            with_meta(5, "quest_list", {"threadId": B}),
+            call(6, "quest_list", compact=True),
+            with_meta(7, "quest_list", {"threadId": A, "thread_id": B}, compact=True),
+            call(8, "quest_list", quest_id=QUEST["id"]),
+            call(9, "quest_list", quest_id=QUEST["id"], thread_id=B),
+            call(10, "quest_list", thread_id=A),
+            with_meta(11, "quest_list", {"threadId": B}, quest_id=QUEST["id"], compact=True),
+            call(12, "quest_list", compact=False),
+            call(13, "quest_list", quest_id=QUEST["id"].upper(), compact=True),
+        ])
+        result = [content(r) for r in replies]
+        self.assertEqual(result[0], {"id": QUEST["id"], "step_ids": ["a", "b"], "thread_id": A})
+        summary = {"id": QUEST["id"], "title": QUEST["title"], "progress": "1/2"}
+        self.assertEqual(result[3], {"quests": [summary]})
+        self.assertEqual(result[4], {"quests": [dict(summary, id="another")]})
+        self.assertEqual(result[5], {"quests": [dict(QUEST, thread_id=A), result[1], result[2]]})
+        # The shared service starts with CODEX_THREAD_ID=A but must not assume that source.
+        self.assertEqual(result[6], {"scope": "all", "quests": [
+            summary, dict(summary, id="another"), dict(summary, id="unlinked")]})
+        self.assertEqual(result[7], result[6])
+        self.assertEqual(result[8], {"quests": [dict(QUEST, thread_id=A)]})
+        self.assertEqual(result[9], {"quests": []})
+        self.assertEqual(result[10], result[8])
+        self.assertEqual(result[11], result[3])
+        self.assertEqual(result[12], result[5])
+        self.assertEqual(result[13], {"quests": []})
+
+    def test_compact_writes(self):
+        step = dict(quest_id=QUEST["id"], step_id="a", done=True)
+        replies = self.roundtrip([
+            request(0, "tools/list"),
+            with_meta(1, "quest_add", {"threadId": A}, title="工作", steps=["第一", "第二"], compact=True),
+            call(2, "quest_list", thread_id=A),
+            call(3, "quest_put", **QUEST, thread_id=B, compact=True),
+            call(4, "quest_put", **QUEST, compact=True),
+            call(5, "quest_append", quest_id=QUEST["id"], title="第三", compact=True),
+            call(6, "quest_set", **step, compact=True),
+            call(7, "quest_set", **step, compact=True),
+            call(8, "quest_set", **dict(step, done=False), compact=True),
+            call(9, "quest_set", **dict(step, step_id="missing"), compact=True),
+            call(10, "quest_put", **QUEST, thread_id=A, compact=True),
+            call(11, "quest_list", quest_id=QUEST["id"]),
+            call(12, "quest_add", title="无来源", steps=["记录"], compact=True),
+        ])
+        for tool in replies[0]["result"]["tools"]:
+            schema = tool["inputSchema"]
+            self.assertEqual(schema["properties"]["compact"]["type"], "boolean")
+            self.assertNotIn("compact", schema["required"])
+        added = content(replies[2])["quests"][0]
+        self.assertEqual(content(replies[1]), {"id": added["id"], "thread_id": A,
+                                               "step_ids": [s["id"] for s in added["steps"]]})
+        self.assertEqual(content(replies[4]), content(replies[3]))
+        self.assertEqual(content(replies[6]), {"ok": True, "done": True, "progress": "2/3"})
+        self.assertEqual(content(replies[7]), content(replies[6]))
+        self.assertEqual(content(replies[8]), {"ok": True, "done": False, "progress": "1/3"})
+        for index in (9, 10):
+            self.assertTrue(replies[index]["result"]["isError"])
+        final = content(replies[11])["quests"][0]
+        self.assertEqual(final["thread_id"], B)
+        self.assertEqual(final["steps"][:-1], QUEST["steps"])
+        self.assertEqual(content(replies[5]), {"step_id": final["steps"][-1]["id"]})
+        self.assertEqual(set(content(replies[12])), {"id", "step_ids"})
+
+    @patch.object(bridge.subprocess, "run")
+    def test_bad_write_receipt_is_not_success(self, execute):
+        msg = call(1, "quest_set", quest_id=QUEST["id"], step_id="a", done=True, compact=True)
+        for saved in (QUEST, dict(QUEST, id="other"), dict(QUEST, steps=[]), {}):
+            execute.return_value = subprocess.CompletedProcess([], 0, json.dumps(saved).encode())
+            self.assertTrue(bridge.handle(msg)["result"]["isError"])
 
     def test_cli_roundtrip(self):
         step = {"quest_id": QUEST["id"], "step_id": "a", "done": True}
