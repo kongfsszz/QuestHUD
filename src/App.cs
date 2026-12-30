@@ -136,20 +136,21 @@ namespace QuestHud
             if(listView!=null)scrollPosition=listView.VerticalOffset;
             if(reset)scrollPosition=0;
             listView=null;
-            var openQuests=Entries().Where(item=>item.Steps.Any(s=>!s.Done)).ToList();
-            var q=openQuests.FirstOrDefault()??Entries().FirstOrDefault();
             fx.Children.Clear();body.Children.Clear();headerBox.Children.Clear();
             frame.Compact=compact;frame.InvalidateVisual();
             Add(headerBox,Header());
             content.ScrollToTop();
             if(compact) {
+                var entries=board.DisplayOrder().ToList();
+                var q=entries.FirstOrDefault();
                 if(q!=null) {
                     var g=Gauge(q,Advanced(q));
                     g.Margin=new Thickness(18,0,18,9);
                     g.VerticalAlignment=VerticalAlignment.Bottom;
                     g.IsHitTestVisible=false;
                     Add(headerBox,g);
-                    if(openQuests.Count>1)MiniRows(openQuests.Skip(1));
+                    var remaining=entries.Skip(1).TakeWhile(item=>item.Steps.Any(s=>!s.Done)).ToList();
+                    if(remaining.Count>0)MiniRows(remaining);
                 }
             }
             else if(scene=="settings")Options();

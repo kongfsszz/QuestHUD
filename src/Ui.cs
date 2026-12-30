@@ -94,12 +94,8 @@ namespace QuestHud
             t.FontFamily=new FontFamily("Georgia");
             t.HorizontalAlignment=HorizontalAlignment.Center;return t;
         }
-        IEnumerable<Quest> Entries() {
-            // Preserve insertion order across progress updates, newest entry at top.
-            return board.Quests.AsEnumerable().Reverse();
-        }
         Grid Header() {
-            var q=Entries().FirstOrDefault(t=>t.Steps.Any(s=>!s.Done))??Entries().FirstOrDefault();
+            var q=compact?board.DisplayOrder().FirstOrDefault():null;
             var row=Row(compact?63:83,-1,32,32,32,12);
             row.Background=Brushes.Transparent;
             row.Height=compact?68:94;
@@ -188,7 +184,7 @@ namespace QuestHud
                 Add(body,Place(T("新建一个大目标，或在 Codex 里交代任务。",14,dim),24,10,0,27));
             } else {
                 var list=new StackPanel();
-                foreach(var quest in Entries()) {
+                foreach(var quest in board.DisplayOrder()) {
                     if(list.Children.Count!=0)Add(list,Place(Rule("#815A331B"),24,6,24,0));
                     Add(list,Entry(quest));
                 }

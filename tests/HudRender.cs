@@ -50,7 +50,7 @@ namespace QuestHud
             File.WriteAllBytes(Path.Combine(dest,name+".png"),bytes);
             Console.WriteLine(name+" "+W+" x "+root.ActualHeight);
         }
-        Quest Current(){return Entries().FirstOrDefault();}
+        Quest Current(){return board.DisplayOrder().FirstOrDefault();}
         static void Pump(int ms) {
             var temporary=new DispatcherFrame();
             var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(ms)};
@@ -122,7 +122,7 @@ namespace QuestHud
                 b.Quests[2].Steps[0].Done=true;
             });
             readTime=DateTime.MinValue;Refresh();Shot("simultaneous");
-            Assert(Entries().Select(q=>q.Id).SequenceEqual(new[]{"library","meeting","paper"}),"stable order");
+            Assert(board.DisplayOrder().Select(q=>q.Id).SequenceEqual(new[]{"library","meeting","paper"}),"stable order");
             Assert(board.Quests.All(q=>Labels(body).Contains(q.Steps.First(t=>!t.Done).Title)),"parallel progress");
             Assert(IsOpen(board.Quests[0])&&IsOpen(board.Quests[1]),"preserve open entries");
             ToggleDetails(board.Quests[0]);ToggleDetails(board.Quests[1]);
@@ -144,11 +144,17 @@ namespace QuestHud
             linesInput.Text="核查单位\r\n更正表格\r\n导出对比图";SaveEdit();
             Assert(Current().Steps[1].Done && Current().Steps[1].Id==created.Steps[1].Id,"preserve concurrent completion");
             Check(Current(),Current().Steps[0]);Check(Current(),Current().Steps[2]);
-            Assert(Current().Steps.All(s=>s.Done) && fx.Children.Count>0,"completion");
+            var done=board.Quests.Single(item=>item.Id==created.Id);
+            Assert(done.Steps.All(s=>s.Done) && fx.Children.Count>0,"completion");
+            Assert(board.DisplayOrder().Select(item=>item.Id).SequenceEqual(new[]{"library","meeting","paper",done.Id}),
+                "unfinished goals precede the newest completed goal");
+            Check(done,done.Steps[2]);
+            Assert(Current().Id==created.Id && !Current().Steps[2].Done,"undo returns goal to active group");
+            Check(Current(),Current().Steps[2]);
+            done=board.DisplayOrder().Last();
             Draw();
-            var v=Add(fx,Reward(Current(),true));Canvas.SetTop(v,107);Shot("completed");Home();
-            Assert(Store.Read().Quests.Count==4 && Current().Steps[2].Done,"completion saved");
-            var done=Current();
+            var v=Add(fx,Reward(done,true));Canvas.SetTop(v,107);Shot("completed");Home();
+            Assert(Store.Read().Quests.Count==4 && done.Id==created.Id && done.Steps[2].Done,"completion saved");
             Draw();Shot("finished-row");
             var dismiss=FindButton(root,"关闭已完成任务 · "+done.Title);
             Assert(dismiss!=null && FindButton(root,"关闭已完成任务 · 整理文献库")==null,"only completed goals have a close cross");
@@ -156,7 +162,8 @@ namespace QuestHud
             Assert(Store.Read().Quests.Count==3 && Store.ReadClosed().Quests.Single().Id==done.Id,"cross archives the correct goal");
             ClosedList();Shot("closed");
             FindButton(root,"恢复").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(Current().Id==done.Id && Store.ReadClosed().Quests.Count==0 && IsOpen(Current()),"restore retains progress");
+            var restored=board.DisplayOrder().Last();
+            Assert(restored.Id==done.Id && Store.ReadClosed().Quests.Count==0 && IsOpen(restored),"restored goal stays completed and expanded");
             Draw();Shot("unbound");
             FindButton(root,"关联 Codex 对话").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Shot("link");
@@ -171,7 +178,12 @@ namespace QuestHud
             Store.Update(b=>b.Quests.Add(new Quest{Id="client",Title="来自测试",Steps={new Step{Id="c",Title="检查"}}}));
             readTime=DateTime.MinValue;Refresh();Assert(Current().Id=="client","receive external task");
             Store.Update(b=>b.Quests.Last().Steps[0].Done=true);
-            readTime=DateTime.MinValue;Refresh();Assert(Current().Steps[0].Done && fx.Children.Count>0,"external completion effect");
+            readTime=DateTime.MinValue;Refresh();
+            Assert(board.DisplayOrder().Select(item=>item.Id).SequenceEqual(new[]{"library","meeting","paper","client",done.Id})
+                && fx.Children.Count>0,"external completion keeps newest first within groups");
+            Store.Update(b=>b.Quests.Last().Steps.Add(new Step{Id="next",Title="再次检查"}));
+            readTime=DateTime.MinValue;Refresh();
+            Assert(Current().Id=="client" && !Current().Steps.Last().Done,"appended work returns to active group");
             Store.Update(b=>b.Quests.Clear());
             readTime=DateTime.MinValue;Refresh();Assert(Current()==null,"empty board");
             Edit(null);titleInput.Text=new string('长',80);

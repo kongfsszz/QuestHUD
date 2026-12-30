@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -13,6 +14,12 @@ namespace QuestHud
     {
         public List<Quest> Quests { get; set; }
         public Board() { Quests = new List<Quest>(); }
+
+        internal IEnumerable<Quest> DisplayOrder()
+        {
+            // OrderBy is stable. Keep newest first in both groups without reordering stored tasks.
+            return Quests.AsEnumerable().Reverse().OrderBy(q => q.Steps.All(s => s.Done));
+        }
     }
 
     public class Quest
